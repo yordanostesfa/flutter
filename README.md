@@ -1,1 +1,8 @@
-﻿## Project Files are in 'yordanos' branch
+# Project Submissions
+
+You can find our individual project submissions by accessing the "Pull requests" tab above:
+
+- **My Submission (Yordanos)**: Available in the `yordanos` branch.
+- **My Colleague's Submission (bitanya)**: Available in the `[bitanya]` branch.
+
+Please navigate to the "Pull requests" menu to review our work separately.
