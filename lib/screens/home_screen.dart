@@ -25,73 +25,45 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  void _openEditor({Note? note}) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(note: note),
-      ),
-    );
+  Future<void> _deleteNote(int id) async {
+    await DatabaseHelper.instance.deleteNote(id);
+    await _refreshNotes();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Note deleted')),
+      );
+    }
   }
 
   Future<void> _exportAll() async {
     final notes = context.read<NotesProvider>().notes;
     if (notes.isEmpty) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No notes to export.')),
       );
       return;
     }
-    try {
-      final file = await NoteExporter.exportAllNotesToFile(notes);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Exported to ${file.path}'),
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(
-            label: 'Share',
-            onPressed: () => NoteExporter.shareFile(file),
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export failed: $e')),
-      );
-    }
-  }
 
-  Future<void> _confirmDelete(Note note) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete note?'),
-        content: Text(
-          note.title.isEmpty
-              ? 'This note will be permanently deleted.'
-              : '"${note.title}" will be permanently deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton.tonal(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && note.id != null) {
-      await context.read<NotesProvider>().deleteNote(note.id!);
+    final buffer = StringBuffer();
+    for (final note in notes) {
+      buffer.writeln('Title: ${note.title}');
+      buffer.writeln('Updated: ${note.updatedAt}');
+      buffer.writeln('---');
+      buffer.writeln(note.content);
+      buffer.writeln();
+      buffer.writeln('========================================');
+      buffer.writeln();
+    }
+
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/notes_export.txt');
+    await file.writeAsString(buffer.toString());
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Exported to ${file.path}')),
+      );
     }
   }
 
@@ -195,8 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               content: Text('Saved to ${file.path}'),
                               action: SnackBarAction(
                                 label: 'Share',
-                                onPressed: () =>
-                                    NoteExporter.shareFile(file),
+                                onPressed: () => NoteExporter.shareFile(file),
                               ),
                             ),
                           );
@@ -315,9 +286,7 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              hasQuery
-                  ? 'No notes match "$query"'
-                  : 'No notes yet',
+              hasQuery ? 'No notes match "$query"' : 'No notes yet',
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
